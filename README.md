@@ -2,7 +2,7 @@
 
 ![CI/CD Status](https://github.com)
 
-A production-grade, automated DevSecOps CI/CD pipeline that tests a Node.js microservice, builds and hardens a minimal Alpine container image, enforces container vulnerability scanning with **Trivy**, publishes immutable artifacts to **Amazon ECR**, and executes rolling deployments to **Amazon ECS on AWS Fargate**.
+A production-grade, automated DevSecOps CI/CD pipeline built with **GitHub Actions** that tests a Node.js microservice, builds a hardened Alpine container image, enforces shift-left vulnerability scanning with **Aqua Trivy**, publishes immutable artifacts to **Amazon ECR**, and executes rolling deployments to **Amazon ECS on AWS Fargate**.
 
 ## Architecture Flow
 
@@ -20,6 +20,7 @@ Developer Push (main)
                      ▼
 ┌─────────────────────────────────────────┐
 │  Job 2: DevSecOps Build, Scan & Deploy  │
+│  • Authenticate to AWS (OIDC / IAM)     │
 │  • Build hardened node:24-alpine image  │
 │  • Trivy CVE scan (blocks HIGH/CRITICAL)│
 │  • Push SHA + latest tags to Amazon ECR │
@@ -28,16 +29,16 @@ Developer Push (main)
 └─────────────────────────────────────────┘
 ```
 
-## Key DevSecOps & Cloud Practices Implemented
-* **Container Hardening:** Upgrades Alpine OS libraries (`apk upgrade --no-cache`) and strips unused global package managers (`npm`, `npx`, `yarn`) from the runtime image to eliminate upstream `node-tar` CVEs and shrink attack surface.
-* **Shift-Left Security Gate:** Integrates `aquasecurity/trivy-action` prior to registry push, failing the build (`exit-code: 1`) if fixable `HIGH` or `CRITICAL` OS/library vulnerabilities are detected.
-* **Immutable Image Tagging:** Tags every release with both `${{ github.sha }}` and `latest` in Amazon ECR for full traceability and instant rollback capability.
-* **Serverless Container Orchestration:** Deploys containerized workloads on **AWS Fargate** (`awsvpc` networking mode) with automated task definition rendering and service stability verification.
-* **OIDC-Ready IAM Federation:** Includes least-privilege IAM trust policy architecture (`://githubusercontent.com`) for keyless federation in production AWS accounts.
+## Key DevSecOps & Cloud Engineering Highlights
+* **Container Hardening & Attack Surface Reduction:** Upgrades Alpine OS libraries (`apk update && apk upgrade --no-cache`) and removes build-time global utilities (`npm`, `npx`, `yarn`) from the runtime layer to eliminate upstream `node-tar` CVEs and shrink image size.
+* **Shift-Left Security Gate (`Trivy`):** Scans the locally built container image (`aquasecurity/trivy-action`) before pushing to Amazon ECR, failing the pipeline (`exit-code: 1`) if fixable `HIGH` or `CRITICAL` vulnerabilities are detected.
+* **Immutable Artifact Traceability (`Amazon ECR`):** Tags every verified build with both the exact `${{ github.sha }}` commit hash and `latest` for deterministic deployments and rapid rollbacks.
+* **Serverless Container Orchestration (`Amazon ECS Fargate`):** Dynamically renders the ECS Task Definition with the new ECR image URI and performs a rolling service update with stability verification (`wait-for-service-stability: true`).
+* **IAM Federation Architecture (`GitHub OIDC`):** Designed around short-lived OIDC JWT tokens (`://githubusercontent.com` trusting `://amazonaws.com` scoped strictly to `repo:rajakandukuru/github-actions-cicd:*`) to eliminate long-lived static cloud keys in production environments. *(Note: When running inside restricted sandbox environments where Organization SCPs block `sts:AssumeRoleWithWebIdentity`, temporary scoped lab credentials are substituted).*
 
 ## Tech Stack
-* **CI/CD & Automation:** GitHub Actions
-* **Security Scanning:** Aqua Security Trivy
+* **CI/CD Automation:** GitHub Actions
+* **Container Security:** Aqua Security Trivy
 * **Containerization:** Docker (`node:24-alpine`)
-* **Cloud Infrastructure:** Amazon ECR, Amazon ECS (Fargate), AWS IAM, Amazon VPC
-* **Application & Testing:** Node.js, Express, Jest, Supertest
+* **AWS Cloud Services:** Amazon ECR, Amazon ECS (Fargate), AWS IAM, Amazon VPC
+* **Application & Testing:** Node.js 24, Express, Jest, Supertest
